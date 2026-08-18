@@ -7,6 +7,11 @@ from src.main.api.generators.creation_rule import CreationRule
 
 class RandomModelGenerator:
     @staticmethod
+    def unique_username(prefix: str = "Usr") -> str:
+        suffix = uuid.uuid4().hex[: max(3, 15 - len(prefix))]
+        return (prefix + suffix)[:15]
+
+    @staticmethod
     def generate(cls: type) -> Any:
         type_hints = get_type_hints(cls, include_extras=True)
         init_data = {}

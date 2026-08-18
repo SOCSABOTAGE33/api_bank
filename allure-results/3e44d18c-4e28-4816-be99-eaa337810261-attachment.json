@@ -1,0 +1,1 @@
+{"id":352,"number":"2229644","balance":1000,"transactions":[{"transactionId":211,"type":"transfer_out","amount":-1000,"fromAccountId":352,"toAccountId":353,"createdAt":"2026-08-18 14:05:12","creditId":null},{"transactionId":210,"type":"deposit","amount":2000,"fromAccountId":null,"toAccountId":352,"createdAt":"2026-08-18 14:05:12","creditId":null}]}

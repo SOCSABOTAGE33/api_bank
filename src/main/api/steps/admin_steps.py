@@ -1,3 +1,5 @@
+import allure
+
 from src.main.api.foundation.endpoint import Endpoint
 from src.main.api.foundation.requesters.crud_requester import CrudRequester
 from src.main.api.foundation.requesters.validate_crud_requester import ValidateCrudRequester
@@ -10,6 +12,7 @@ from src.main.api.specs.request_specs import RequestSpecs
 
 
 class AdminSteps(BaseSteps):
+    @allure.step("Admin создаёт пользователя")
     def create_user(self, create_user_request: CreateUserRequest) -> CreateUserResponse:
         response = ValidateCrudRequester(
             RequestSpecs.auth_headers(username="admin", password="123456"),
@@ -20,6 +23,7 @@ class AdminSteps(BaseSteps):
         self.created_obj.append(response)
         return response
 
+    @allure.step("Admin удаляет пользователя id={user_id}")
     def delete_user(self, user_id: int):
         CrudRequester(
             RequestSpecs.auth_headers(username="admin", password="123456"),
@@ -27,6 +31,7 @@ class AdminSteps(BaseSteps):
             ResponseSpecs.request_ok()
         ).delete(user_id)
 
+    @allure.step("Admin пытается создать невалидного пользователя")
     def create_invalid_user(self, create_user_request: CreateUserRequest):
         CrudRequester(
             RequestSpecs.auth_headers(username="admin", password="123456"),
@@ -34,11 +39,22 @@ class AdminSteps(BaseSteps):
             ResponseSpecs.request_bad()
         ).post(create_user_request)
 
-    def login_user(self, login_user_request: LoginUserRequest):
-        response = ValidateCrudRequester(
-            RequestSpecs.unauth_headers(),
-            Endpoint.LOGIN_USER,
-            ResponseSpecs.request_ok()
-        ).post(login_user_request)
+    @allure.step("Логин пользователя")
+    def login_user(self, login_user_request: LoginUserRequest, expected_status=None):
+        headers = RequestSpecs.unauth_headers()
 
+        if expected_status is None:
+            return ValidateCrudRequester(
+                headers, Endpoint.LOGIN_USER, ResponseSpecs.request_ok()
+            ).post(login_user_request)
+
+        return CrudRequester(headers, Endpoint.LOGIN_USER, expected_status).post(login_user_request)
+
+    @allure.step("Admin получает список всех пользователей")
+    def get_all_users(self):
+        response = ValidateCrudRequester(
+            request_spec=RequestSpecs.auth_headers(username="admin", password="123456"),
+            endpoint=Endpoint.ADMIN_GET_USERS,
+            response_spec=ResponseSpecs.request_ok()
+        ).get()
         return response

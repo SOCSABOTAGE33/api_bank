@@ -1,3 +1,4 @@
+import allure
 import requests
 from src.main.api.configs.config import Config
 
@@ -19,16 +20,35 @@ class CrudRequester:
         self.response_spec = response_spec
 
     def post(self, model=None):
-        # Если модель передана — дампаем её, если None — отправляем None в json
-        json_body = model.model_dump() if model is not None else None
+        json_body = model.model_dump(by_alias=True) if model is not None else None
 
         url = f"{self.base_url}{self.endpoint}"
-        response = requests.post(url, json=json_body, headers=self.headers)
+        with allure.step(f"POST {url}"):
+            if json_body is not None:
+                allure.attach(str(json_body), "Request body", allure.attachment_type.JSON)
+            response = requests.post(url, json=json_body, headers=self.headers)
+            allure.attach(response.text, "Response body", allure.attachment_type.JSON)
+
         self.response_spec(response)
         return response
 
     def delete(self, item_id: int):
         url = f"{self.base_url}{self.endpoint}/{item_id}"
-        response = requests.delete(url, headers=self.headers)
+        with allure.step(f"DELETE {url}"):
+            response = requests.delete(url, headers=self.headers)
+            allure.attach(response.text, "Response body", allure.attachment_type.JSON)
+
+        self.response_spec(response)
+        return response
+
+    def get(self, item_id=None):
+        url = f"{self.base_url}{self.endpoint}"
+        if item_id is not None:
+            url = f"{url}/{item_id}"
+
+        with allure.step(f"GET {url}"):
+            response = requests.get(url, headers=self.headers)
+            allure.attach(response.text, "Response body", allure.attachment_type.JSON)
+
         self.response_spec(response)
         return response
