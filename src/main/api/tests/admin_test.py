@@ -45,7 +45,7 @@ class TestAdmin:
         assert account_record is not None, "Счет должен остаться в БД после удаления юзера"
         assert account_record['balance'] == deposit_amount + credit_amount, "Баланс должен сохраниться"
 
-        transaction_records = TransactionCrudDb.get_transactions_by_account(db_client, (acc.id,))
+        transaction_records = TransactionCrudDb.get_transactions_by_account(db_client, acc.id)
 
         assert len(transaction_records) > 0, "История транзакций должна сохраниться в БД"
         deposit_found = any(
@@ -53,7 +53,7 @@ class TestAdmin:
         )
         assert deposit_found is True, "Транзакция депозита должна присутствовать в истории"
 
-        credit_records = CreditCrudDb.get_credits_by_account(db_client, (acc.id,))
+        credit_records = CreditCrudDb.get_credits_by_account(db_client, acc.id)
 
         assert len(credit_records) > 0, "Кредит должен сохраниться в БД после удаления юзера"
         assert credit_records[0]['amount'] == credit_amount, "Сумма кредита должна сохраниться"
