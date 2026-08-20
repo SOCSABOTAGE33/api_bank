@@ -25,7 +25,7 @@ class AdminSteps(BaseSteps):
 
     @allure.step("Admin удаляет пользователя id={user_id}")
     def delete_user(self, user_id: int):
-        CrudRequester(
+        return CrudRequester(
             RequestSpecs.auth_headers(username="admin", password="123456"),
             Endpoint.ADMIN_DELETE_USER,
             ResponseSpecs.request_ok()
@@ -33,7 +33,7 @@ class AdminSteps(BaseSteps):
 
     @allure.step("Admin пытается создать невалидного пользователя")
     def create_invalid_user(self, create_user_request: CreateUserRequest):
-        CrudRequester(
+        return CrudRequester(
             RequestSpecs.auth_headers(username="admin", password="123456"),
             Endpoint.ADMIN_CREATE_USER,
             ResponseSpecs.request_bad()

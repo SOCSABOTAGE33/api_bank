@@ -19,21 +19,23 @@ class TestCreateUser:
     def test_create_user_valid(self, api_manager: ApiManager, create_user_request: CreateUserRequest, db_session: Session):
         response = api_manager.admin_steps.create_user(create_user_request)
 
-        assert create_user_request.username == response.username
-        assert create_user_request.role == response.role
+        assert create_user_request.username == response.username, "Username в ответе должен совпадать с запросом"
+        assert create_user_request.role == response.role, "Роль в ответе должна совпадать с запросом"
 
         user_from_db = UserCrudDb.get_user_by_username(db_session, create_user_request.username)
         assert user_from_db is not None, "Созданный пользователь должен быть в БД"
-        assert user_from_db.username == create_user_request.username
+        assert user_from_db.username == create_user_request.username, "Username в БД должен совпадать с запросом"
 
     @pytest.mark.parametrize("role", ["ROLE_USER", "ROLE_CREDIT_SECRET"])
-    def test_create_user_with_each_role(self, api_manager, role):
+    def test_create_user_with_each_role(self, api_manager: ApiManager, role: str):
         create_user_request = CreateUserRequest(
-            username=RandomModelGenerator.unique_username("Role"), password="Pas!sw0rd", role=role
+            username=RandomModelGenerator.unique_username("Role"),
+            password=RandomModelGenerator.random_password(),
+            role=role,
         )
         response = api_manager.admin_steps.create_user(create_user_request)
 
-        assert response.role == role
+        assert response.role == role, f"Пользователь должен быть создан с ролью {role}"
 
     @pytest.mark.parametrize(
         "username, password",
@@ -50,8 +52,10 @@ class TestCreateUser:
             ("Максим", "Pas!sw0rd"),
         ],
     )
-    def test_create_user_invalid(self, username, password, api_manager):
+    def test_create_user_invalid(self, username: str, password: str, api_manager: ApiManager):
         create_user_request = CreateUserRequest(
             username=username, password=password, role="ROLE_USER"
         )
-        api_manager.admin_steps.create_invalid_user(create_user_request)
+        response = api_manager.admin_steps.create_invalid_user(create_user_request)
+
+        assert response.status_code == 400, f"Создание пользователя с username={username!r}, password={password!r} должно быть отклонено"

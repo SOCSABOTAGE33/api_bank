@@ -12,6 +12,10 @@ class RandomModelGenerator:
         return (prefix + suffix)[:15]
 
     @staticmethod
+    def random_password() -> str:
+        return rstr.xeger(r'^[A-Z]{2}[a-z]{2}[0-9]{2}[!@#\$%]{3}$')
+
+    @staticmethod
     def generate(cls: type) -> Any:
         type_hints = get_type_hints(cls, include_extras=True)
         init_data = {}
