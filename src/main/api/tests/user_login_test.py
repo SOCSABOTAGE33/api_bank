@@ -3,12 +3,13 @@ import pytest
 from src.main.api.api_manager import ApiManager
 from src.main.api.models.create_user_request import CreateUserRequest
 from src.main.api.models.login_user_request import LoginUserRequest
+from src.main.api.configs.config import Config
 
 @pytest.mark.api
 @allure.feature("Authentication")
 class TestUserLogin:
     def test_login_admin(self, api_manager: ApiManager):
-        login_user_request = LoginUserRequest(username="admin", password="123456")
+        login_user_request = LoginUserRequest(username=Config.fetch("AdminUsername"), password=Config.fetch("AdminPassword"))
         response = api_manager.admin_steps.login_user(login_user_request)
 
         assert login_user_request.username == response.user.username, "В ответе должен вернуться логин admin"
