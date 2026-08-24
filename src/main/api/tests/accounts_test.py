@@ -1,8 +1,11 @@
+from http import HTTPStatus
+
 import allure
 import pytest
 from src.main.api.api_manager import ApiManager
 from src.main.api.db.crud.account_crud import AccountCrudDb
 from src.main.api.foundation.db_client import DbClient
+from src.main.api.generators.model_generator import RandomModelGenerator
 from src.main.api.models.create_account_response import CreateAccountResponse
 from src.main.api.models.create_user_request import CreateUserRequest
 from src.main.api.models.deposit_request import DepositRequest
@@ -30,7 +33,7 @@ class TestAccounts:
             expected_status=ResponseSpecs.request_conflict()
         )
 
-        assert response.status_code == 409, "Третий счёт не должен создаваться — ограничение в 2 счёта на пользователя"
+        assert response.status_code == HTTPStatus.CONFLICT, "Третий счёт не должен создаваться — ограничение в 2 счёта на пользователя"
 
 
 @pytest.mark.api
@@ -98,17 +101,18 @@ class TestDeposit:
         user_account: CreateAccountResponse,
         db_client: DbClient,
     ):
+        amount = RandomModelGenerator.random_deposit_amount()
         api_manager.user_steps.deposit(
             username=create_user_request.username,
             password=create_user_request.password,
-            deposit_request=DepositRequest(account_id=user_account.id, amount=3000),
+            deposit_request=DepositRequest(account_id=user_account.id, amount=amount),
             expected_status=ResponseSpecs.request_ok()
         )
 
         account_record = AccountCrudDb.get_account_by_id(db_client, user_account.id)
 
         assert account_record is not None, "Счёт должен существовать в БД"
-        assert account_record["balance"] == 3000, "Баланс в БД должен совпадать с суммой депозита"
+        assert account_record["balance"] == amount, "Баланс в БД должен совпадать с суммой депозита"
 
 
 @pytest.mark.api
@@ -187,20 +191,23 @@ class TestTransferLimits:
         assert "error" in response, "Перевод при недостаточном балансе должен быть отклонён"
 
     def test_transfer_between_own_accounts(self, api_manager: ApiManager, user_with_account_factory):
-        user_req, acc_1 = user_with_account_factory("TrSelf", 5000)
+        funding_amount = RandomModelGenerator.random_deposit_amount()
+        transfer_amount = min(RandomModelGenerator.random_transfer_amount(), funding_amount)
+
+        user_req, acc_1 = user_with_account_factory("TrSelf", funding_amount)
         acc_2 = api_manager.user_steps.create_account(user_req)
 
         api_manager.user_steps.transfer(
             username=user_req.username,
             password=user_req.password,
-            transfer_request=TransferRequest(from_account_id=acc_1.id, to_account_id=acc_2.id, amount=2000),
+            transfer_request=TransferRequest(from_account_id=acc_1.id, to_account_id=acc_2.id, amount=transfer_amount),
             expected_status=ResponseSpecs.request_ok()
         )
 
         acc_2_history = api_manager.user_steps.get_transactions(
             username=user_req.username, password=user_req.password, account_id=acc_2.id
         )
-        assert acc_2_history["balance"] == 2000, "После перевода между своими счетами баланс второго счёта должен увеличиться"
+        assert acc_2_history["balance"] == transfer_amount, "После перевода между своими счетами баланс второго счёта должен увеличиться"
 
 
 @pytest.mark.api
@@ -213,7 +220,7 @@ class TestTransactionHistory:
         api_manager.user_steps.deposit(
             username=create_user_request.username,
             password=create_user_request.password,
-            deposit_request=DepositRequest(account_id=user_account.id, amount=2000),
+            deposit_request=DepositRequest(account_id=user_account.id, amount=RandomModelGenerator.random_deposit_amount()),
             expected_status=ResponseSpecs.request_ok()
         )
 
@@ -228,13 +235,16 @@ class TestTransactionHistory:
         assert any(t["type"] == "deposit" for t in transactions), "В истории должна быть запись с типом deposit"
 
     def test_transfer_creates_transfer_in_and_transfer_out_records(self, api_manager: ApiManager, user_with_account_factory):
-        sender_req, sender_acc = user_with_account_factory("HistSnd", 2000)
+        funding_amount = RandomModelGenerator.random_deposit_amount()
+        transfer_amount = min(RandomModelGenerator.random_transfer_amount(), funding_amount)
+
+        sender_req, sender_acc = user_with_account_factory("HistSnd", funding_amount)
         receiver_req, receiver_acc = user_with_account_factory("HistRcv")
 
         api_manager.user_steps.transfer(
             username=sender_req.username,
             password=sender_req.password,
-            transfer_request=TransferRequest(from_account_id=sender_acc.id, to_account_id=receiver_acc.id, amount=1000),
+            transfer_request=TransferRequest(from_account_id=sender_acc.id, to_account_id=receiver_acc.id, amount=transfer_amount),
             expected_status=ResponseSpecs.request_ok()
         )
 

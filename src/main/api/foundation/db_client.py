@@ -1,25 +1,15 @@
 import psycopg2
 from psycopg2.extras import RealDictCursor
+from src.main.api.configs.config import Config
 
 class DbClient:
     def __init__(self):
-        self.host = "localhost"
-        self.port = 5432
-        self.database = "symfony_db"
-        self.user = "symfony"
-        self.password = "password"
+        self.dsn = Config.fetch("dataBaseUrl").replace("postgresql+psycopg2://", "postgresql://")
         self.connection = None
 
     def connect(self):
         if self.connection is None:
-            self.connection = psycopg2.connect(
-                host=self.host,
-                port=self.port,
-                database=self.database,
-                user=self.user,
-                password=self.password,
-                options="-c client_encoding=UTF8"
-            )
+            self.connection = psycopg2.connect(self.dsn, options="-c client_encoding=UTF8")
         return self.connection
 
     def close(self):

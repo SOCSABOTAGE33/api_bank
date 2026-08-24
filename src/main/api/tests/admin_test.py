@@ -3,11 +3,9 @@ import pytest
 from src.main.api.api_manager import ApiManager
 from src.main.api.foundation.db_client import DbClient
 from src.main.api.specs.response_specs import ResponseSpecs
-from src.main.api.models.deposit_request import DepositRequest
-from src.main.api.models.credit_request import CreditRequest
 from src.main.api.models.create_user_request import CreateUserRequest
+from src.main.api.models.create_user_response import CreateUserResponse
 from src.main.api.models.login_user_request import LoginUserRequest
-from src.main.api.generators.model_generator import RandomModelGenerator
 from src.main.api.db.crud.account_crud import AccountCrudDb
 from src.main.api.db.crud.transaction_crud import TransactionCrudDb
 from src.main.api.db.crud.credit_crud import CreditCrudDb
@@ -17,27 +15,10 @@ from src.main.api.db.crud.credit_crud import CreditCrudDb
 @allure.feature("Admin")
 class TestAdmin:
 
-    def test_user_data_persists_after_deletion(self, api_manager: ApiManager, db_client: DbClient):
-        user_req = RandomModelGenerator.generate(CreateUserRequest)
-        user_req.role = "ROLE_CREDIT_SECRET"
-        create_response = api_manager.admin_steps.create_user(user_req)
-        user_id = create_response.id
-
-        acc = api_manager.user_steps.create_account(user_req)
-
-        deposit_amount = 2000
-        api_manager.user_steps.deposit(
-            username=user_req.username,
-            password=user_req.password,
-            deposit_request=DepositRequest(account_id=acc.id, amount=deposit_amount)
-        )
-
-        credit_amount = 5000
-        api_manager.user_steps.request_credit(
-            username=user_req.username,
-            password=user_req.password,
-            credit_request=CreditRequest(account_id=acc.id, amount=credit_amount),
-        )
+    def test_user_data_persists_after_deletion(
+            self, api_manager: ApiManager, db_client: DbClient, credit_user_with_deposit_and_credit
+    ):
+        user_id, acc, deposit_amount, credit_amount = credit_user_with_deposit_and_credit
 
         api_manager.admin_steps.delete_user(user_id)
 
@@ -65,13 +46,10 @@ class TestAdmin:
         usernames = [u.get('username') if isinstance(u, dict) else u for u in all_users]
         assert create_user_request.username in usernames, "Созданный пользователь должен быть в списке /admin/users"
 
-    def test_deleted_user_cannot_login(self, api_manager: ApiManager):
-        user_req = RandomModelGenerator.generate(CreateUserRequest)
-        create_response = api_manager.admin_steps.create_user(user_req)
-
-        api_manager.admin_steps.delete_user(create_response.id)
+    def test_deleted_user_cannot_login(self, api_manager: ApiManager, created_user: CreateUserResponse):
+        api_manager.admin_steps.delete_user(created_user.id)
 
         api_manager.admin_steps.login_user(
-            LoginUserRequest(username=user_req.username, password=user_req.password),
+            LoginUserRequest(username=created_user.username, password=created_user.password),
             expected_status=ResponseSpecs.request_unauthorized()
         )

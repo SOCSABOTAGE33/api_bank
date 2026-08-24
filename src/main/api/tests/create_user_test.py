@@ -1,3 +1,5 @@
+from http import HTTPStatus
+
 import allure
 import pytest
 
@@ -58,4 +60,4 @@ class TestCreateUser:
         )
         response = api_manager.admin_steps.create_invalid_user(create_user_request)
 
-        assert response.status_code == 400, f"Создание пользователя с username={username!r}, password={password!r} должно быть отклонено"
+        assert response.status_code == HTTPStatus.BAD_REQUEST, f"Создание пользователя с username={username!r}, password={password!r} должно быть отклонено"
