@@ -16,6 +16,18 @@ class RandomModelGenerator:
         return rstr.xeger(r'^[A-Z]{2}[a-z]{2}[0-9]{2}[!@#\$%]{3}$')
 
     @staticmethod
+    def random_credit_amount() -> int:
+        return int(rstr.xeger(r'^([5-9][0-9]{3}|1[0-4][0-9]{3}|15000)$'))
+
+    @staticmethod
+    def random_transfer_amount() -> int:
+        return int(rstr.xeger(r'^([5-9][0-9]{2}|[1-9][0-9]{3})$'))
+
+    @staticmethod
+    def random_deposit_amount() -> int:
+        return int(rstr.xeger(r'^[1-8][0-9]{3}$'))
+
+    @staticmethod
     def generate(cls: type) -> Any:
         type_hints = get_type_hints(cls, include_extras=True)
         init_data = {}

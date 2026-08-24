@@ -1,3 +1,6 @@
+from src.main.api.foundation.db_client import DbClient
+
+
 class TransactionCrudDb:
     @staticmethod
     def get_transactions_by_account(db_client: DbClient, account_id: int):

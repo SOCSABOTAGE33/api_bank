@@ -12,6 +12,7 @@ from src.main.api.db.crud.account_crud import AccountCrudDb
 from src.main.api.db.crud.transaction_crud import TransactionCrudDb
 from src.main.api.db.crud.credit_crud import CreditCrudDb
 
+
 @pytest.mark.api
 @allure.feature("Admin")
 class TestAdmin:
@@ -58,14 +59,11 @@ class TestAdmin:
         assert len(credit_records) > 0, "Кредит должен сохраниться в БД после удаления юзера"
         assert credit_records[0]['amount'] == credit_amount, "Сумма кредита должна сохраниться"
 
-    def test_admin_can_get_all_users(self, api_manager: ApiManager):
-        user_req = RandomModelGenerator.generate(CreateUserRequest)
-        api_manager.admin_steps.create_user(user_req)
-
+    def test_admin_can_get_all_users(self, api_manager: ApiManager, create_user_request: CreateUserRequest):
         all_users = api_manager.admin_steps.get_all_users()
 
         usernames = [u.get('username') if isinstance(u, dict) else u for u in all_users]
-        assert user_req.username in usernames, "Созданный пользователь должен быть в списке /admin/users"
+        assert create_user_request.username in usernames, "Созданный пользователь должен быть в списке /admin/users"
 
     def test_deleted_user_cannot_login(self, api_manager: ApiManager):
         user_req = RandomModelGenerator.generate(CreateUserRequest)

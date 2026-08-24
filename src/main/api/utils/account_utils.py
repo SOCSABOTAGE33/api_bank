@@ -8,12 +8,15 @@ from src.main.api.models.deposit_request import DepositRequest
 from src.main.api.specs.response_specs import ResponseSpecs
 
 MAX_DEPOSIT_AMOUNT = 9000
+MIN_DEPOSIT_AMOUNT = 1000
 
 
 def fund_account(api_manager: ApiManager, user_request: CreateUserRequest, account_id: int, total_amount: int) -> None:
     remaining = total_amount
     while remaining > 0:
         chunk = min(remaining, MAX_DEPOSIT_AMOUNT)
+        if 0 < remaining - chunk < MIN_DEPOSIT_AMOUNT:
+            chunk = remaining - MIN_DEPOSIT_AMOUNT
         api_manager.user_steps.deposit(
             username=user_request.username,
             password=user_request.password,

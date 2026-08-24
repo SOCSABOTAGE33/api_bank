@@ -1,13 +1,14 @@
 import allure
 import pytest
 from src.main.api.api_manager import ApiManager
+from src.main.api.db.crud.account_crud import AccountCrudDb
 from src.main.api.foundation.db_client import DbClient
 from src.main.api.models.create_account_response import CreateAccountResponse
 from src.main.api.models.create_user_request import CreateUserRequest
 from src.main.api.models.deposit_request import DepositRequest
 from src.main.api.models.transfer_request import TransferRequest
 from src.main.api.specs.response_specs import ResponseSpecs
-from src.main.api.utils.account_utils import create_funded_user_with_account, create_user_with_account
+
 
 
 @pytest.mark.api
@@ -104,20 +105,19 @@ class TestDeposit:
             expected_status=ResponseSpecs.request_ok()
         )
 
-        account_query = "SELECT * FROM account WHERE id = %s;"
-        account_record = db_client.execute_query(account_query, (user_account.id,))
+        account_record = AccountCrudDb.get_account_by_id(db_client, user_account.id)
 
-        assert len(account_record) == 1, "Счёт должен существовать в БД"
-        assert account_record[0]["balance"] == 3000, "Баланс в БД должен совпадать с суммой депозита"
+        assert account_record is not None, "Счёт должен существовать в БД"
+        assert account_record["balance"] == 3000, "Баланс в БД должен совпадать с суммой депозита"
 
 
 @pytest.mark.api
 @allure.feature("Accounts")
 class TestTransferLimits:
 
-    def test_transfer_min_amount_allowed(self, api_manager: ApiManager):
-        sender_req, sender_acc = create_funded_user_with_account(api_manager, "TrMinSnd", 1000)
-        receiver_req, receiver_acc = create_user_with_account(api_manager, "TrMinRcv")
+    def test_transfer_min_amount_allowed(self, api_manager: ApiManager, user_with_account_factory):
+        sender_req, sender_acc = user_with_account_factory("TrMinSnd", 1000)
+        receiver_req, receiver_acc = user_with_account_factory("TrMinRcv")
 
         api_manager.user_steps.transfer(
             username=sender_req.username,
@@ -131,9 +131,9 @@ class TestTransferLimits:
         )
         assert receiver_history["balance"] == 500, "Баланс получателя должен увеличиться на сумму перевода"
 
-    def test_transfer_max_amount_allowed(self, api_manager: ApiManager):
-        sender_req, sender_acc = create_funded_user_with_account(api_manager, "TrMaxSnd", 18000)
-        receiver_req, receiver_acc = create_user_with_account(api_manager, "TrMaxRcv")
+    def test_transfer_max_amount_allowed(self, api_manager: ApiManager, user_with_account_factory):
+        sender_req, sender_acc = user_with_account_factory("TrMaxSnd", 18000)
+        receiver_req, receiver_acc = user_with_account_factory("TrMaxRcv")
 
         api_manager.user_steps.transfer(
             username=sender_req.username,
@@ -147,9 +147,9 @@ class TestTransferLimits:
         )
         assert receiver_history["balance"] == 10000, "Баланс получателя должен увеличиться на сумму перевода"
 
-    def test_transfer_below_min_amount_rejected(self, api_manager: ApiManager):
-        sender_req, sender_acc = create_funded_user_with_account(api_manager, "TrBlwSnd", 1000)
-        receiver_req, receiver_acc = create_user_with_account(api_manager, "TrBlwRcv")
+    def test_transfer_below_min_amount_rejected(self, api_manager: ApiManager, user_with_account_factory):
+        sender_req, sender_acc = user_with_account_factory("TrBlwSnd", 1000)
+        receiver_req, receiver_acc = user_with_account_factory("TrBlwRcv")
 
         response = api_manager.user_steps.transfer(
             username=sender_req.username,
@@ -160,9 +160,9 @@ class TestTransferLimits:
 
         assert "error" in response, "Перевод меньше минимальной суммы 500 должен быть отклонён"
 
-    def test_transfer_above_max_amount_rejected(self, api_manager: ApiManager):
-        sender_req, sender_acc = create_funded_user_with_account(api_manager, "TrAbvSnd", 18000)
-        receiver_req, receiver_acc = create_user_with_account(api_manager, "TrAbvRcv")
+    def test_transfer_above_max_amount_rejected(self, api_manager: ApiManager, user_with_account_factory):
+        sender_req, sender_acc = user_with_account_factory("TrAbvSnd", 18000)
+        receiver_req, receiver_acc = user_with_account_factory("TrAbvRcv")
 
         response = api_manager.user_steps.transfer(
             username=sender_req.username,
@@ -173,9 +173,9 @@ class TestTransferLimits:
 
         assert "error" in response, "Перевод больше максимальной суммы 10000 должен быть отклонён"
 
-    def test_transfer_insufficient_balance_rejected(self, api_manager: ApiManager):
-        sender_req, sender_acc = create_funded_user_with_account(api_manager, "TrPoorSnd", 1000)
-        receiver_req, receiver_acc = create_user_with_account(api_manager, "TrPoorRcv")
+    def test_transfer_insufficient_balance_rejected(self, api_manager: ApiManager, user_with_account_factory):
+        sender_req, sender_acc = user_with_account_factory("TrPoorSnd", 1000)
+        receiver_req, receiver_acc = user_with_account_factory("TrPoorRcv")
 
         response = api_manager.user_steps.transfer(
             username=sender_req.username,
@@ -186,8 +186,8 @@ class TestTransferLimits:
 
         assert "error" in response, "Перевод при недостаточном балансе должен быть отклонён"
 
-    def test_transfer_between_own_accounts(self, api_manager: ApiManager):
-        user_req, acc_1 = create_funded_user_with_account(api_manager, "TrSelf", 5000)
+    def test_transfer_between_own_accounts(self, api_manager: ApiManager, user_with_account_factory):
+        user_req, acc_1 = user_with_account_factory("TrSelf", 5000)
         acc_2 = api_manager.user_steps.create_account(user_req)
 
         api_manager.user_steps.transfer(
@@ -227,9 +227,9 @@ class TestTransactionHistory:
         assert transactions, "После депозита история транзакций не должна быть пустой"
         assert any(t["type"] == "deposit" for t in transactions), "В истории должна быть запись с типом deposit"
 
-    def test_transfer_creates_transfer_in_and_transfer_out_records(self, api_manager: ApiManager):
-        sender_req, sender_acc = create_funded_user_with_account(api_manager, "HistSnd", 2000)
-        receiver_req, receiver_acc = create_user_with_account(api_manager, "HistRcv")
+    def test_transfer_creates_transfer_in_and_transfer_out_records(self, api_manager: ApiManager, user_with_account_factory):
+        sender_req, sender_acc = user_with_account_factory("HistSnd", 2000)
+        receiver_req, receiver_acc = user_with_account_factory("HistRcv")
 
         api_manager.user_steps.transfer(
             username=sender_req.username,

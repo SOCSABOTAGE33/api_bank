@@ -7,7 +7,8 @@ from src.main.api.models.create_user_request import CreateUserRequest
 from src.main.api.models.credit_request import CreditRequest
 from src.main.api.models.repay_credit_request import RepayCreditRequest
 from src.main.api.specs.response_specs import ResponseSpecs
-
+from src.main.api.generators.model_generator import RandomModelGenerator
+from src.main.api.db.crud.credit_crud import CreditCrudDb
 
 @pytest.mark.api
 @allure.feature("Credits")
@@ -39,19 +40,23 @@ class TestCredits:
         assert response.amount == 15000, "Сумма выданного кредита должна совпадать с запрошенной"
 
     def test_credit_allowed_only_on_one_account(
-        self, api_manager: ApiManager, credit_user_request: CreateUserRequest, credit_user_account: CreateAccountResponse
+            self,
+            api_manager: ApiManager,
+            credit_user_request: CreateUserRequest,
+            credit_user_account: CreateAccountResponse,
+            credit_user_second_account: CreateAccountResponse,
     ):
-        second_account = api_manager.user_steps.create_account(credit_user_request)
-
         api_manager.user_steps.request_credit(
             username=credit_user_request.username,
             password=credit_user_request.password,
-            credit_request=CreditRequest(account_id=credit_user_account.id, amount=10000),
+            credit_request=CreditRequest(account_id=credit_user_account.id,
+                                         amount=RandomModelGenerator.random_credit_amount()),
         )
         response = api_manager.user_steps.request_credit(
             username=credit_user_request.username,
             password=credit_user_request.password,
-            credit_request=CreditRequest(account_id=second_account.id, amount=5000),
+            credit_request=CreditRequest(account_id=credit_user_second_account.id,
+                                         amount=RandomModelGenerator.random_credit_amount()),
             expected_status=ResponseSpecs.request_not_found()
         )
 
@@ -93,9 +98,12 @@ class TestCredits:
         assert response.status_code == 400, "Кредит больше максимальной суммы 15000 должен быть отклонён"
 
     def test_repaid_credit_allows_new_credit_on_other_account(
-        self, api_manager: ApiManager, credit_user_request: CreateUserRequest, credit_user_account: CreateAccountResponse
+        self,
+        api_manager: ApiManager,
+        credit_user_request: CreateUserRequest,
+        credit_user_account: CreateAccountResponse,
+        credit_user_second_account: CreateAccountResponse,
     ):
-        second_account = api_manager.user_steps.create_account(credit_user_request)
 
         credit = api_manager.user_steps.request_credit(
             username=credit_user_request.username,
@@ -112,7 +120,7 @@ class TestCredits:
         response = api_manager.user_steps.request_credit(
             username=credit_user_request.username,
             password=credit_user_request.password,
-            credit_request=CreditRequest(account_id=second_account.id, amount=5000),
+            credit_request=CreditRequest(account_id=credit_user_second_account.id, amount=5000),
         )
 
         assert response.amount == 5000, "После полного погашения первого кредита новый кредит на другом счёте должен быть одобрен"
@@ -172,8 +180,7 @@ class TestCredits:
             credit_request=CreditRequest(account_id=credit_user_account.id, amount=7000),
         )
 
-        credit_query = "SELECT * FROM credit WHERE account_id = %s;"
-        credit_record = db_client.execute_query(credit_query, (credit_user_account.id,))
+        credit_record = CreditCrudDb.get_credits_by_account(db_client, credit_user_account.id)
 
         assert len(credit_record) == 1, "Кредит должен быть записан в БД"
         assert credit_record[0]["amount"] == 7000, "Сумма кредита в БД должна совпадать с запрошенной"
