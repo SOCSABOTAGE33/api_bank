@@ -14,5 +14,6 @@ jobs:
           python-version: "3.12"
 
       - run: pip install -r requirements.txt
-
+      - run: docker run -d --name bank_api -p 4111:4111 -p 5432:5432 clausmerderet/bank_api:latest
+      - run: sleep 30
       - run: pytest -v
